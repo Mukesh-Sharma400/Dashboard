@@ -1,234 +1,133 @@
-import React from "react";
 import {
   Box,
-  Divider,
   Drawer,
-  IconButton,
+  Link,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   Typography,
-  useTheme,
 } from "@mui/material";
 import {
-  SettingsOutlined,
-  ChevronLeft,
-  ChevronRightOutlined,
-  HomeOutlined,
-  ShoppingCartOutlined,
-  Groups2Outlined,
-  ReceiptLongOutlined,
-  PublicOutlined,
-  PointOfSaleOutlined,
-  TodayOutlined,
-  CalendarMonthOutlined,
   AdminPanelSettingsOutlined,
-  TrendingUpOutlined,
+  CalendarMonthOutlined,
+  Groups2Outlined,
+  HomeOutlined,
   PieChartOutlined,
+  PointOfSaleOutlined,
+  PublicOutlined,
+  ReceiptLongOutlined,
+  ShoppingCartOutlined,
+  TodayOutlined,
+  TrendingUpOutlined,
 } from "@mui/icons-material";
-import FlexBetween from "./FlexBetween";
-import { useEffect, useState } from "react";
-import profileImage from "assets/profile.png";
-import { useLocation, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
-const navItems = [
+const WIDTH = 232;
+
+const GROUPS = [
+  { links: [["Dashboard", HomeOutlined]] },
   {
-    text: "Dashboard",
-    icon: <HomeOutlined />,
+    title: "Store",
+    links: [
+      ["Products", ShoppingCartOutlined],
+      ["Customers", Groups2Outlined],
+      ["Transactions", ReceiptLongOutlined],
+      ["Geography", PublicOutlined],
+    ],
   },
   {
-    text: "Client Facing",
-    icon: null,
+    title: "Sales",
+    links: [
+      ["Overview", PointOfSaleOutlined],
+      ["Daily", TodayOutlined],
+      ["Monthly", CalendarMonthOutlined],
+      ["Breakdown", PieChartOutlined],
+    ],
   },
   {
-    text: "Products",
-    icon: <ShoppingCartOutlined />,
-  },
-  {
-    text: "Customers",
-    icon: <Groups2Outlined />,
-  },
-  {
-    text: "Transactions",
-    icon: <ReceiptLongOutlined />,
-  },
-  {
-    text: "Geography",
-    icon: <PublicOutlined />,
-  },
-  {
-    text: "Sales",
-    icon: null,
-  },
-  {
-    text: "Overview",
-    icon: <PointOfSaleOutlined />,
-  },
-  {
-    text: "Daily",
-    icon: <TodayOutlined />,
-  },
-  {
-    text: "Monthly",
-    icon: <CalendarMonthOutlined />,
-  },
-  {
-    text: "Breakdown",
-    icon: <PieChartOutlined />,
-  },
-  {
-    text: "Management",
-    icon: null,
-  },
-  {
-    text: "Admin",
-    icon: <AdminPanelSettingsOutlined />,
-  },
-  {
-    text: "Performance",
-    icon: <TrendingUpOutlined />,
+    title: "Management",
+    links: [
+      ["Admin", AdminPanelSettingsOutlined],
+      ["Performance", TrendingUpOutlined],
+    ],
   },
 ];
 
-const Sidebar = ({
-  user,
-  isNonMobile,
-  drawerWidth,
-  isSidebarOpen,
-  setIsSidebarOpen,
-}) => {
-  const { pathname } = useLocation();
-  const [active, setActive] = useState("");
-  const navigate = useNavigate();
-  const theme = useTheme();
-
-  useEffect(() => {
-    setActive(pathname.substring(1));
-  }, [pathname]);
-
-  return (
-    <Box component="nav">
-      {isSidebarOpen && (
-        <Drawer
-          open={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-          variant="persistent"
-          anchor="left"
-          sx={{
-            width: drawerWidth,
-            "& .MuiDrawer-paper": {
-              color: theme.palette.secondary[200],
-              backgroundColor: theme.palette.background.alt,
-              boxSizing: "border-box",
-              borderWidth: isNonMobile ? 0 : "2px",
-              width: drawerWidth,
-            },
-          }}
-        >
-          <Box width="100%">
-            <Box m="1rem">
-              <FlexBetween color={theme.palette.secondary.main}>
-                <Box display="flex" alignItems="center" gap="0.5rem">
-                  <Typography variant="h4" fontWeight="bold">
-                    DASHBOARD
-                  </Typography>
-                </Box>
-                {!isNonMobile && (
-                  <IconButton onClick={() => setIsSidebarOpen(!isSidebarOpen)}>
-                    <ChevronLeft />
-                  </IconButton>
-                )}
-              </FlexBetween>
-            </Box>
-            <List sx={{ p: "0rem" }}>
-              {navItems.map(({ text, icon }) => {
-                if (!icon) {
-                  return (
-                    <Typography variant="h5" key={text} sx={{ m: "1rem" }}>
-                      {text}
-                    </Typography>
-                  );
-                }
-                const lcText = text.toLowerCase();
-                return (
-                  <ListItem key={text} disablePadding>
-                    <ListItemButton
-                      onClick={() => {
-                        navigate(`/${lcText}`);
-                        setActive(lcText);
-                      }}
-                      sx={{
-                        backgroundColor:
-                          active === lcText
-                            ? theme.palette.secondary[300]
-                            : "transparent",
-                        color:
-                          active === lcText
-                            ? theme.palette.primary[600]
-                            : theme.palette.secondary[100],
-                      }}
-                    >
-                      <ListItemIcon
-                        sx={{
-                          color:
-                            active === lcText
-                              ? theme.palette.primary[600]
-                              : theme.palette.secondary[200],
-                        }}
-                      >
-                        {icon}
-                      </ListItemIcon>
-                      <ListItemText primary={text} />
-                      {active === lcText && (
-                        <ChevronRightOutlined sx={{ ml: "auto" }} />
-                      )}
-                    </ListItemButton>
-                  </ListItem>
-                );
-              })}
-            </List>
-          </Box>
-          <Box>
-            <Divider />
-            <FlexBetween textTransform="none" gap="1rem" m="1rem">
-              <Box
-                component="img"
-                alt="profile"
-                src={profileImage}
-                height="40px"
-                width="40px"
-                borderRadius="50%"
-                sx={{ objectFit: "cover" }}
-              />
-              <Box textAlign="left">
-                <Typography
-                  fontWeight="bold"
-                  fontSize="0.9rem"
-                  sx={{ color: theme.palette.secondary[100] }}
+/* Beside the page on wide screens, and over it on narrow ones */
+const Sidebar = ({ isWide, isOpen, onClose }) => (
+  <Drawer
+    variant={isWide ? "persistent" : "temporary"}
+    open={isOpen}
+    onClose={onClose}
+    sx={{
+      width: isWide && isOpen ? WIDTH : 0,
+      flexShrink: 0,
+      "& .MuiDrawer-paper": { width: WIDTH, px: 1.5, py: 2 },
+    }}
+  >
+    <Typography fontSize="1.125rem" fontWeight={700} px={1.5} mb={1.5}>
+      Sales dashboard
+    </Typography>
+    <Box component="nav" aria-label="Main">
+      {GROUPS.map(({ title, links }) => (
+        <Box key={title ?? "home"} mb={1.5}>
+          {title && (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              px={1.5}
+              mb={0.5}
+            >
+              {title}
+            </Typography>
+          )}
+          <List disablePadding>
+            {links.map(([text, Icon]) => (
+              <ListItem key={text} disablePadding>
+                <ListItemButton
+                  component={NavLink}
+                  to={`/${text.toLowerCase()}`}
+                  onClick={isWide ? undefined : onClose}
+                  sx={{
+                    borderRadius: 1,
+                    py: 0.75,
+                    mb: 0.25,
+                    "&.active": {
+                      bgcolor: "primary.main",
+                      color: "primary.contrastText",
+                    },
+                    "&.active .MuiListItemIcon-root": { color: "inherit" },
+                  }}
                 >
-                  {user.name}
-                </Typography>
-                <Typography
-                  fontSize="0.8rem"
-                  sx={{ color: theme.palette.secondary[200] }}
-                >
-                  {user.occupation}
-                </Typography>
-              </Box>
-              <SettingsOutlined
-                sx={{
-                  color: theme.palette.secondary[300],
-                  fontSize: "25px ",
-                }}
-              />
-            </FlexBetween>
-          </Box>
-        </Drawer>
-      )}
+                  <ListItemIcon sx={{ minWidth: 36 }}>
+                    <Icon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={text}
+                    primaryTypographyProps={{ fontWeight: 500 }}
+                  />
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </List>
+        </Box>
+      ))}
     </Box>
-  );
-};
+    <Typography
+      component="footer"
+      variant="body2"
+      color="text.secondary"
+      px={1.5}
+      mt="auto"
+    >
+      Made by{" "}
+      <Link href="https://mukesh-sharma.vercel.app/" color="inherit">
+        Mukesh Sharma
+      </Link>
+    </Typography>
+  </Drawer>
+);
 
 export default Sidebar;

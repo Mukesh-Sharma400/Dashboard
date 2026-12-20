@@ -5,19 +5,14 @@ const UserSchema = new mongoose.Schema(
     name: {
       type: String,
       required: true,
-      min: 2,
-      max: 100,
+      minlength: 2,
+      maxlength: 100,
     },
     email: {
       type: String,
       required: true,
-      max: 50,
+      maxlength: 50,
       unique: true,
-    },
-    password: {
-      type: String,
-      required: true,
-      min: 5,
     },
     city: String,
     state: String,

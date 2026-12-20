@@ -1,20 +1,26 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const initialState = {
-  mode: "dark",
-  userId: "63701cc1f03239b7f700000e",
-};
+const MODE_KEY = "dashboard-mode";
 
-export const globalSlice = createSlice({
+const globalSlice = createSlice({
   name: "global",
-  initialState,
+  initialState: {
+    mode: localStorage.getItem(MODE_KEY) === "light" ? "light" : "dark",
+  },
   reducers: {
-    setMode: (state) => {
-      state.mode = state.mode === "light" ? "dark" : "light";
+    setMode: (state, action) => {
+      state.mode = action.payload;
     },
   },
 });
 
-export const { setMode } = globalSlice.actions;
+const { setMode } = globalSlice.actions;
+
+/* Switches between light and dark, and remembers the choice */
+export const toggleMode = () => (dispatch, getState) => {
+  const mode = getState().global.mode === "light" ? "dark" : "light";
+  localStorage.setItem(MODE_KEY, mode);
+  dispatch(setMode(mode));
+};
 
 export default globalSlice.reducer;

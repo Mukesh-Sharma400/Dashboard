@@ -1,195 +1,144 @@
-import React, { useMemo, useState } from "react";
-import { Box, CircularProgress, useTheme } from "@mui/material";
-import Header from "components/Header";
-import { ResponsiveLine } from "@nivo/line";
+import { useMemo, useState } from "react";
+import {
+  Box,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from "@mui/material";
+import ChartPanel from "components/ChartPanel";
+import LineChart from "components/LineChart";
+import MetricToggle from "components/MetricToggle";
+import Page from "components/Page";
+import QueryStatus from "components/QueryStatus";
+import StatTile, { StatRow } from "components/StatTile";
+import { formatFullDay, formatMoney, formatNumber, METRICS } from "format";
+import { dayColumns } from "salesColumns";
 import { useGetSalesQuery } from "state/api";
-import DatePicker from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
 
-const Daily = () => {
-  const [startDate, setStartDate] = useState(new Date("2021-02-01"));
-  const [endDate, setEndDate] = useState(new Date("2021-03-01"));
-  const { data } = useGetSalesQuery();
-  const theme = useTheme();
+const PRESETS = [
+  { label: "Last 30 days", days: 30 },
+  { label: "Last 90 days", days: 90 },
+  { label: "All year", days: Infinity },
+];
 
-  const [formattedData] = useMemo(() => {
-    if (!data) return [];
+const DailySales = ({ daily }) => {
+  const first = daily[0].date;
+  const last = daily.at(-1).date;
+  const startOf = (days) => daily.at(-Math.min(days, daily.length)).date;
 
-    const { dailyData } = data;
-    const totalSalesLine = {
-      id: "totalSales",
-      color: theme.palette.secondary.main,
-      data: [],
-    };
-    const totalUnitsLine = {
-      id: "totalUnits",
-      color: theme.palette.secondary[600],
-      data: [],
-    };
+  const [metric, setMetric] = useState("totalSales");
+  const [range, setRange] = useState({ from: startOf(30), to: last });
+  const { from, to } = range;
 
-    Object.values(dailyData).forEach(({ date, totalSales, totalUnits }) => {
-      const dateFormatted = new Date(date);
-      if (dateFormatted >= startDate && dateFormatted <= endDate) {
-        const splitDate = date.substring(date.indexOf("-") + 1);
+  const rows = useMemo(
+    () => daily.filter(({ date }) => date >= from && date <= to),
+    [daily, from, to]
+  );
+  const preset = PRESETS.find(
+    ({ days }) => from === startOf(days) && to === last
+  );
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const best = rows.reduce(
+    (top, row) => (top && top.totalSales >= row.totalSales ? top : row),
+    null
+  );
 
-        totalSalesLine.data = [
-          ...totalSalesLine.data,
-          { x: splitDate, y: totalSales },
-        ];
-        totalUnitsLine.data = [
-          ...totalUnitsLine.data,
-          { x: splitDate, y: totalUnits },
-        ];
+  const dateField = (label, key) => (
+    <TextField
+      type="date"
+      size="small"
+      label={label}
+      value={range[key]}
+      onChange={(event) =>
+        event.target.value && setRange({ ...range, [key]: event.target.value })
       }
-    });
-
-    const formattedData = [totalSalesLine, totalUnitsLine];
-    return [formattedData];
-  }, [data, startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
+      InputLabelProps={{ shrink: true }}
+      inputProps={{ min: first, max: last }}
+    />
+  );
 
   return (
-    <Box m="1.5rem 2.5rem">
-      <Header title="DAILY SALES" subtitle="Chart of daily sales" />
-      <Box height="75vh">
-        <Box display="flex" justifyContent="flex-end">
-          <Box>
-            <DatePicker
-              selected={startDate}
-              onChange={(date) => setStartDate(date)}
-              selectsStart
-              startDate={startDate}
-              endDate={endDate}
-            />
-          </Box>
-          <Box>
-            <DatePicker
-              selected={endDate}
-              onChange={(date) => setEndDate(date)}
-              selectsEnd
-              startDate={startDate}
-              endDate={endDate}
-              minDate={startDate}
-            />
-          </Box>
+    <>
+      <Box display="flex" flexWrap="wrap" gap={1.5} mb={2}>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          aria-label="Date range"
+          value={preset?.days ?? null}
+          onChange={(event, days) =>
+            days && setRange({ from: startOf(days), to: last })
+          }
+        >
+          {PRESETS.map(({ label, days }) => (
+            <ToggleButton key={label} value={days}>
+              {label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        {dateField("From", "from")}
+        {dateField("To", "to")}
+        <Box ml={{ md: "auto" }}>
+          <MetricToggle value={metric} onChange={setMetric} />
         </Box>
-
-        {data ? (
-          <ResponsiveLine
-            data={formattedData}
-            theme={{
-              axis: {
-                domain: {
-                  line: {
-                    stroke: theme.palette.secondary[200],
-                  },
-                },
-                legend: {
-                  text: {
-                    fill: theme.palette.secondary[200],
-                  },
-                },
-                ticks: {
-                  line: {
-                    stroke: theme.palette.secondary[200],
-                    strokeWidth: 1,
-                  },
-                  text: {
-                    fill: theme.palette.secondary[200],
-                  },
-                },
-              },
-              legends: {
-                text: {
-                  fill: theme.palette.secondary[200],
-                },
-              },
-              tooltip: {
-                container: {
-                  color: theme.palette.primary.main,
-                },
-              },
-            }}
-            colors={{ datum: "color" }}
-            margin={{ top: 50, right: 50, bottom: 70, left: 60 }}
-            xScale={{ type: "point" }}
-            yScale={{
-              type: "linear",
-              min: "auto",
-              max: "auto",
-              stacked: false,
-              reverse: false,
-            }}
-            yFormat=" >-.2f"
-            curve="catmullRom"
-            axisTop={null}
-            axisRight={null}
-            axisBottom={{
-              orient: "bottom",
-              tickSize: 5,
-              tickPadding: 5,
-              tickRotation: 90,
-              legend: "Month",
-              legendOffset: 60,
-              legendPosition: "middle",
-            }}
-            axisLeft={{
-              orient: "left",
-              tickSize: 5,
-              tickPadding: 5,
-              tickRotation: 0,
-              legend: "Total",
-              legendOffset: -50,
-              legendPosition: "middle",
-            }}
-            enableGridX={false}
-            enableGridY={false}
-            pointSize={10}
-            pointColor={{ theme: "background" }}
-            pointBorderWidth={2}
-            pointBorderColor={{ from: "serieColor" }}
-            pointLabelYOffset={-12}
-            useMesh={true}
-            legends={[
-              {
-                anchor: "top-right",
-                direction: "column",
-                justify: false,
-                translateX: 50,
-                translateY: 0,
-                itemsSpacing: 0,
-                itemDirection: "left-to-right",
-                itemWidth: 80,
-                itemHeight: 20,
-                itemOpacity: 0.75,
-                symbolSize: 12,
-                symbolShape: "circle",
-                symbolBorderColor: "rgba(0, 0, 0, .5)",
-                effects: [
-                  {
-                    on: "hover",
-                    style: {
-                      itemBackground: "rgba(0, 0, 0, .03)",
-                      itemOpacity: 1,
-                    },
-                  },
-                ],
-              },
-            ]}
-          />
-        ) : (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              height: "100%",
-            }}
-          >
-            <CircularProgress />
-          </Box>
-        )}
       </Box>
-    </Box>
+
+      {rows.length ? (
+        <>
+          <StatRow>
+            <StatTile
+              label="Sales"
+              value={formatMoney(sum("totalSales"))}
+              note={`${formatMoney(
+                sum("totalSales") / rows.length
+              )} a day on average`}
+            />
+            <StatTile
+              label="Units sold"
+              value={formatNumber(sum("totalUnits"))}
+              note={`${formatNumber(
+                Math.round(sum("totalUnits") / rows.length)
+              )} a day on average`}
+            />
+            <StatTile
+              label="Best day"
+              value={formatMoney(best.totalSales)}
+              note={formatFullDay(best.date)}
+            />
+          </StatRow>
+          <ChartPanel
+            title={`${METRICS[metric].label} per day`}
+            subtitle={`${formatFullDay(rows[0].date)} to ${formatFullDay(
+              rows.at(-1).date
+            )}`}
+            fileName={`daily-sales-${from}-to-${to}`}
+            columns={dayColumns}
+            rows={rows}
+            rowKey="date"
+          >
+            <LineChart rows={rows} metric={metric} />
+          </ChartPanel>
+        </>
+      ) : (
+        <Typography py={6} textAlign="center">
+          There are no sales between these dates. Pick an earlier start or a
+          later end.
+        </Typography>
+      )}
+    </>
+  );
+};
+
+const Daily = () => {
+  const query = useGetSalesQuery();
+  return (
+    <Page title="Daily sales" subtitle="Sales for each day in a period">
+      {query.data ? (
+        <DailySales daily={query.data.daily} />
+      ) : (
+        <QueryStatus query={query} />
+      )}
+    </Page>
   );
 };
 

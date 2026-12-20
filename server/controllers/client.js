@@ -1,100 +1,119 @@
-import User from "../models/User.js";
+import getCountryIso3 from "country-iso-2-to-3";
 import Product from "../models/Product.js";
 import ProductStat from "../models/ProductStat.js";
 import Transaction from "../models/Transaction.js";
-import getCountryIso3 from "country-iso-2-to-3";
+import User from "../models/User.js";
+import { handler } from "../middleware/handler.js";
+import { matchText, rowStages } from "../services/transactions.js";
 
-export const getProducts = async (req, res) => {
-  try {
-    const products = await Product.find();
+const SORT_FIELDS = ["createdAt", "customer", "productCount", "cost"];
+const MAX_PAGE_SIZE = 100;
 
-    const productsWithStats = await Promise.all(
-      products.map(async (product) => {
-        const stat = await ProductStat.find({
-          productId: product._id,
-        });
-        return {
-          ...product._doc,
-          stat,
-        };
-      })
-    );
+export const getProducts = handler(async (req, res) => {
+  const [products, stats] = await Promise.all([
+    Product.find().lean(),
+    ProductStat.find()
+      .select("productId yearlySalesTotal yearlyTotalSoldUnits")
+      .lean(),
+  ]);
+  const statsById = new Map(stats.map((stat) => [stat.productId, stat]));
 
-    res.status(200).json(productsWithStats);
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-};
-
-export const getCustomers = async (req, res) => {
-  try {
-    const customers = await User.find({ role: "user" }).select("-password");
-    res.status(200).json(customers);
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-};
-
-export const getTransactions = async (req, res) => {
-  try {
-    // sort should look like this: { "field": "userId", "sort": "desc"}
-    const { page = 1, pageSize = 20, sort = null, search = "" } = req.query;
-
-    // formatted sort should look like { userId: -1 }
-    const generateSort = () => {
-      const sortParsed = JSON.parse(sort);
-      const sortFormatted = {
-        [sortParsed.field]: (sortParsed.sort = "asc" ? 1 : -1),
+  res.json(
+    products.map((product) => {
+      const stat = statsById.get(String(product._id));
+      return {
+        _id: product._id,
+        name: product.name,
+        description: product.description,
+        category: product.category,
+        price: product.price,
+        rating: product.rating,
+        supply: product.supply,
+        yearlySales: stat?.yearlySalesTotal ?? 0,
+        yearlyUnits: stat?.yearlyTotalSoldUnits ?? 0,
       };
-
-      return sortFormatted;
-    };
-    const sortFormatted = Boolean(sort) ? generateSort() : {};
-
-    const transactions = await Transaction.find({
-      $or: [
-        { cost: { $regex: new RegExp(search, "i") } },
-        { userId: { $regex: new RegExp(search, "i") } },
-      ],
     })
-      .sort(sortFormatted)
-      .skip(page * pageSize)
-      .limit(pageSize);
+  );
+});
 
-    const total = await Transaction.countDocuments({
-      name: { $regex: search, $options: "i" },
-    });
+export const getCustomers = handler(async (req, res) => {
+  const [customers, orders] = await Promise.all([
+    User.find({ role: "user" })
+      .select("name email phoneNumber country occupation")
+      .lean(),
+    Transaction.aggregate([
+      {
+        $group: {
+          _id: "$userId",
+          orderCount: { $sum: 1 },
+          totalSpent: {
+            $sum: {
+              $convert: { input: "$cost", to: "double", onError: 0, onNull: 0 },
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+  const ordersById = new Map(orders.map((order) => [order._id, order]));
 
-    res.status(200).json({
-      transactions,
-      total,
-    });
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-};
+  res.json(
+    customers.map((customer) => {
+      const order = ordersById.get(String(customer._id));
+      return {
+        ...customer,
+        orderCount: order?.orderCount ?? 0,
+        totalSpent: order?.totalSpent ?? 0,
+      };
+    })
+  );
+});
 
-export const getGeography = async (req, res) => {
-  try {
-    const users = await User.find();
+/* One page of transactions: ?page=0&pageSize=20&sort=cost&order=desc&search= */
+export const getTransactions = handler(async (req, res) => {
+  const { sort, order, search } = req.query;
+  const page = Math.max(0, parseInt(req.query.page) || 0);
+  const pageSize = Math.min(
+    MAX_PAGE_SIZE,
+    Math.max(1, parseInt(req.query.pageSize) || 20)
+  );
+  const field = SORT_FIELDS.includes(sort) ? sort : "createdAt";
+  const text = typeof search === "string" ? search.trim() : "";
 
-    const mappedLocations = users.reduce((acc, { country }) => {
-      const countryISO3 = getCountryIso3(country);
-      if (!acc[countryISO3]) {
-        acc[countryISO3] = 0;
-      }
-      acc[countryISO3]++;
-      return acc;
-    }, {});
+  const [result] = await Transaction.aggregate([
+    ...rowStages,
+    ...(text ? [{ $match: matchText(text, ["customer", "email"]) }] : []),
+    {
+      $facet: {
+        transactions: [
+          // The id keeps the order the same from page to page.
+          { $sort: { [field]: order === "asc" ? 1 : -1, _id: 1 } },
+          { $skip: page * pageSize },
+          { $limit: pageSize },
+        ],
+        count: [{ $count: "total" }],
+      },
+    },
+  ]).collation({ locale: "en" });
 
-    const formattedLocations = Object.entries(mappedLocations).map(
-      ([country, count]) => {
-        return { id: country, value: count };
-      }
-    );
+  res.json({
+    transactions: result.transactions,
+    total: result.count[0]?.total ?? 0,
+  });
+});
 
-    res.status(200).json(formattedLocations);
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-};
+/* The number of customers per country */
+export const getGeography = handler(async (req, res) => {
+  const countries = await User.aggregate([
+    { $match: { role: "user", country: { $ne: null } } },
+    { $group: { _id: "$country", value: { $sum: 1 } } },
+    { $sort: { value: -1, _id: 1 } },
+  ]);
+  res.json(
+    countries.map(({ _id, value }) => ({
+      id: getCountryIso3(_id) ?? _id,
+      code: _id,
+      value,
+    }))
+  );
+});

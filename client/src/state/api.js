@@ -1,73 +1,41 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
+const API_URL =
+  process.env.REACT_APP_API_URL ||
+  "https://dashboard-backend-x5nm.onrender.com";
+
 export const api = createApi({
-  baseQuery: fetchBaseQuery({
-    baseUrl: "https://dashboard-backend-x5nm.onrender.com",
-  }),
+  baseQuery: fetchBaseQuery({ baseUrl: API_URL }),
   reducerPath: "adminApi",
-  tagTypes: [
-    "User",
-    "Products",
-    "Customers",
-    "Transactions",
-    "Geography",
-    "Sales",
-    "Admins",
-    "Performance",
-    "Dashboard",
-  ],
   endpoints: (build) => ({
-    getUser: build.query({
-      query: (id) => `general/user/${id}`,
-      providesTags: ["User"],
+    getDashboard: build.query({ query: () => "general/dashboard" }),
+    search: build.query({
+      query: (q) => ({ url: "general/search", params: { q } }),
     }),
-    getProducts: build.query({
-      query: () => "client/products",
-      providesTags: ["Products"],
-    }),
-    getCustomers: build.query({
-      query: () => "client/customers",
-      providesTags: ["Customers"],
-    }),
+    getProducts: build.query({ query: () => "client/products" }),
+    getCustomers: build.query({ query: () => "client/customers" }),
     getTransactions: build.query({
-      query: ({ page, pageSize, sort, search }) => ({
-        url: "client/transactions",
-        method: "GET",
-        params: { page, pageSize, sort, search },
-      }),
-      providesTags: ["Transactions"],
+      query: (params) => ({ url: "client/transactions", params }),
     }),
-    getGeography: build.query({
-      query: () => "client/geography",
-      providesTags: ["Geography"],
-    }),
-    getSales: build.query({
-      query: () => "sales/sales",
-      providesTags: ["Sales"],
-    }),
-    getAdmins: build.query({
-      query: () => "management/admins",
-      providesTags: ["Admins"],
-    }),
-    getUserPerformance: build.query({
+    getGeography: build.query({ query: () => "client/geography" }),
+    getSales: build.query({ query: () => "sales/sales" }),
+    getAdmins: build.query({ query: () => "management/admins" }),
+    getAffiliates: build.query({ query: () => "management/affiliates" }),
+    getPerformance: build.query({
       query: (id) => `management/performance/${id}`,
-      providesTags: ["Performance"],
-    }),
-    getDashboard: build.query({
-      query: () => "general/dashboard",
-      providesTags: ["Dashboard"],
     }),
   }),
 });
 
 export const {
-  useGetUserQuery,
+  useGetDashboardQuery,
+  useSearchQuery,
   useGetProductsQuery,
   useGetCustomersQuery,
   useGetTransactionsQuery,
   useGetGeographyQuery,
   useGetSalesQuery,
   useGetAdminsQuery,
-  useGetUserPerformanceQuery,
-  useGetDashboardQuery,
+  useGetAffiliatesQuery,
+  useGetPerformanceQuery,
 } = api;

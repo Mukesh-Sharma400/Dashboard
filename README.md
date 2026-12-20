@@ -1,79 +1,58 @@
-# Dashboard Web App
+# Sales dashboard
 
-![Dashboard Web App](./thumbnail.webp)
+An admin dashboard for an online store, built with the MERN stack and filled
+with demo data.
 
-## Description
-
-Experience the ultimate MERN Stack Admin Dashboard - efficient, user-friendly, and powerful. Manage projects, visualize data with Nivo Charts, and enjoy seamless state management with Redux Toolkit. Our backend runs on Node JS, Express JS, Mongoose, and MongoDB, providing a robust foundation for your success. Take control of your data and productivity today!
+![The dashboard with sales figures and charts](./thumbnail.webp)
 
 ## Features
 
-- Powerful and efficient solution for managing your business or project.
-- Frontend features:
-  - Utilizes Material UI, a popular React UI framework.
-  - Ensures a sleek and responsive user interface.
-  - Employs Material UI Data Grid for handling large datasets and data organization.
-  - Integrates Nivo Charts for data visualization.
-- Seamless state management with Redux Toolkit.
-- Optimized API requests and improved performance using Redux Toolkit Query.
-- Backend features:
-  - Utilizes Node JS and Express JS for a robust server-side foundation.
-  - Relies on Mongoose for MongoDB object modeling and data management.
-- A comprehensive MERN stack for streamlined workflows.
-- Real-time data updates.
-- Features to enhance productivity and decision-making.
-- Suitable for managing projects, data analytics, and team operations.
-- A go-to solution for a smooth and powerful user experience.
+- Sales by day, month and category, with totals and changes over time
+- Every chart can be read as a table and downloaded as CSV
+- Products with search, a category filter and sorting
+- Customers with their orders, and a searchable list of all transactions
+- A world map of customers
+- Sales made by each affiliate
+- Light and dark mode, on desktop and mobile
 
-## Technologies Used
+## Built with
 
-- [MongoDB](https://www.mongodb.com/): A NoSQL database used for persistent data storage.
-- [ExpressJS](https://expressjs.com/): A backend framework facilitating the creation of scalable and modular RESTful APIs.
-- [ReactJS](https://reactjs.org/): Forms the core of the user interface, enabling dynamic and interactive components.
-- [Node.js](https://nodejs.org/): A server-side runtime environment for efficient handling of HTTP requests, database interactions, and business logic implementation.
-- [Axios](https://axios-http.com/): A popular HTTP client for making API requests.
-- [Redux Toolkit](https://redux-toolkit.js.org/): Simplifies state management in React applications and provides a centralized data flow.
-- [Redux Toolkit Query](https://redux-toolkit.js.org/rtk-query/overview): Enhances data fetching and caching, optimizing API requests and improving performance.
-- [Mongoose](https://mongoosejs.com/): A MongoDB object modeling tool for data integration and manipulation.
-- [Material UI](https://material-ui.com/): A popular React UI framework used for frontend development.
-- [Material UI Data Grid](https://material-ui.com/components/data-grid/): Employed for handling large datasets and structured data organization.
-- [Nivo Charts](https://nivo.rocks/): Integrated for data visualization, enabling the generation of insightful charts.
-- [Redux Toolkit Query](https://redux-toolkit.js.org/rtk-query/overview): A data fetching and caching tool for optimizing API requests.
-- [CORS (Cross-Origin Resource Sharing)](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS): Used to enable secure cross-domain communication for integration with external APIs and services.
-- [Context/RESTful API](https://restfulapi.net/rest-architectural-constraints/): Practices used for efficient data management and communication between components, ensuring a scalable and maintainable codebase.
+- **Client:** React 18, Redux Toolkit Query, React Router, Material UI with its
+  Data Grid, Nivo charts
+- **Server:** Node.js, Express, MongoDB with Mongoose
 
-## Getting Started
+## Run it locally
 
-To run the Stack Overflow Clone locally, follow these steps:
+You need Node.js 20.19 or newer and a MongoDB database.
 
-1. Clone the repository to your local machine:
+Start the server:
 
-   ```bash
-   git clone https://github.com/Mukesh-Sharma400/Dashboard.git
-   ```
+```sh
+cd server
+npm install
+cp .env.example .env   # then set MONGO_URL
+npm run seed           # adds the demo data to an empty database
+npm run dev
+```
 
-2. Install all client side dependencies by navigating to the client's root directory and running the following command:
+Start the client in a second terminal:
 
-   ```bash
-   npm install
-   ```
+```sh
+cd client
+npm install
+cp .env.example .env.local
+npm start
+```
 
-3. Install all server side dependencies by navigating to the server's root directory and running the following command:
+The client opens at http://localhost:3000. On a Mac, AirPlay may already use
+port 5000. In that case set another `PORT` in `server/.env`, and the same port in
+`REACT_APP_API_URL` in `client/.env.local`.
 
-   ```bash
-   npm install
-   ```
+## Good to know
 
-4. Create a new .env file same as .env.example and assign the following environment variables.
+There is no login: everyone who can reach the server can read its data. Add one
+before using this with real customers.
 
-5. Start the server side by running the following command into the server's root directory:
+## Author
 
-   ```bash
-   npm start
-   ```
-
-6. Start the client side by running the following command into the client's root directory:
-
-   ```bash
-   npm start
-   ```
+[Mukesh Sharma](https://mukesh-sharma.vercel.app/)
