@@ -1,93 +1,76 @@
-import React from "react";
-import { Box, useTheme } from "@mui/material";
-import { useGetUserPerformanceQuery } from "state/api";
-import { useSelector } from "react-redux";
-import { DataGrid } from "@mui/x-data-grid";
-import Header from "components/Header";
-import CustomColumnMenu from "components/DataGridCustomColumnMenu";
+import { useState } from "react";
+import { Autocomplete, TextField } from "@mui/material";
+import { transactionColumns } from "columns";
+import DataTable from "components/DataTable";
+import Page from "components/Page";
+import QueryStatus from "components/QueryStatus";
+import StatTile, { StatRow } from "components/StatTile";
+import { formatCents, formatMoney, formatNumber } from "format";
+import { useGetAffiliatesQuery, useGetPerformanceQuery } from "state/api";
 
-const Performance = () => {
-  const theme = useTheme();
-  const userId = useSelector((state) => state.global.userId);
-  const { data, isLoading } = useGetUserPerformanceQuery(userId);
-
-  const columns = [
-    {
-      field: "_id",
-      headerName: "ID",
-      flex: 1,
-    },
-    {
-      field: "userId",
-      headerName: "User ID",
-      flex: 1,
-    },
-    {
-      field: "createdAt",
-      headerName: "CreatedAt",
-      flex: 1,
-    },
-    {
-      field: "products",
-      headerName: "# of Products",
-      flex: 0.5,
-      sortable: false,
-      renderCell: (params) => params.value.length,
-    },
-    {
-      field: "cost",
-      headerName: "Cost",
-      flex: 1,
-      renderCell: (params) => `$${Number(params.value).toFixed(2)}`,
-    },
-  ];
+const AffiliateSales = ({ id }) => {
+  const query = useGetPerformanceQuery(id);
+  const sales = query.currentData;
+  const total = sales?.reduce((sum, { cost }) => sum + cost, 0);
 
   return (
-    <Box m="1.5rem">
-      <Header
-        title="PERFORMANCE"
-        subtitle="Track your Affiliate Sales Performance Here"
-      />
-      <Box
-        mt="20px"
-        pb="20px"
-        height="75vh"
-        sx={{
-          "& .MuiDataGrid-root": {
-            border: "none",
-          },
-          "& .MuiDataGrid-cell": {
-            borderBottom: "none",
-          },
-          "& .MuiDataGrid-columnHeaders": {
-            backgroundColor: theme.palette.background.alt,
-            color: theme.palette.secondary[100],
-            borderBottom: "none",
-          },
-          "& .MuiDataGrid-virtualScroller": {
-            backgroundColor: theme.palette.primary.light,
-          },
-          "& .MuiDataGrid-footerContainer": {
-            backgroundColor: theme.palette.background.alt,
-            color: theme.palette.secondary[100],
-            borderTop: "none",
-          },
-          "& .MuiDataGrid-toolbarContainer .MuiButton-text": {
-            color: `${theme.palette.secondary[200]} !important`,
-          },
-        }}
-      >
-        <DataGrid
-          loading={isLoading || !data}
-          getRowId={(row) => row._id}
-          rows={(data && data.sales) || []}
-          columns={columns}
-          components={{
-            ColumnMenu: CustomColumnMenu,
-          }}
-        />
-      </Box>
-    </Box>
+    <>
+      {sales && (
+        <StatRow>
+          <StatTile label="Sales made" value={formatNumber(sales.length)} />
+          <StatTile label="Total value" value={formatMoney(total)} />
+          <StatTile
+            label="Average sale"
+            value={
+              sales.length ? formatCents(total / sales.length) : "None yet"
+            }
+          />
+        </StatRow>
+      )}
+      <DataTable query={query} rows={sales} columns={transactionColumns} />
+    </>
+  );
+};
+
+const Performance = () => {
+  const query = useGetAffiliatesQuery();
+  const { data } = query;
+  const [chosen, setChosen] = useState(null);
+  const affiliate = chosen ?? data?.[0];
+
+  return (
+    <Page
+      title="Performance"
+      subtitle="Sales made by each affiliate"
+      actions={
+        affiliate && (
+          <Autocomplete
+            disableClearable
+            size="small"
+            options={data}
+            value={affiliate}
+            onChange={(event, option) => setChosen(option)}
+            getOptionLabel={({ name }) => name}
+            isOptionEqualToValue={(a, b) => a._id === b._id}
+            renderOption={(props, { _id, name, occupation }) => (
+              <li {...props} key={_id}>
+                {name}, {occupation}
+              </li>
+            )}
+            renderInput={(params) => (
+              <TextField {...params} label="Affiliate" />
+            )}
+            sx={{ width: 260 }}
+          />
+        )
+      }
+    >
+      {affiliate ? (
+        <AffiliateSales id={affiliate._id} />
+      ) : (
+        <QueryStatus query={query} />
+      )}
+    </Page>
   );
 };
 

@@ -1,148 +1,169 @@
-import React, { useState } from "react";
-import {
-  Box,
-  Card,
-  CardActions,
-  CardContent,
-  Collapse,
-  Button,
-  Typography,
-  Rating,
-  useTheme,
-  useMediaQuery,
-  Skeleton,
-} from "@mui/material";
-import Header from "components/Header";
+import { useMemo, useState } from "react";
+import { Box, MenuItem, Rating, TextField, Typography } from "@mui/material";
+import { useSearchParams } from "react-router-dom";
+import Page from "components/Page";
+import Panel from "components/Panel";
+import QueryStatus from "components/QueryStatus";
+import { formatCents, formatMoney, formatNumber } from "format";
 import { useGetProductsQuery } from "state/api";
 
-const Product = ({
-  _id,
-  name,
-  description,
-  price,
-  rating,
-  category,
-  supply,
-  stat,
-}) => {
-  const theme = useTheme();
-  const [isExpanded, setIsExpanded] = useState(false);
+const LOW_SUPPLY = 250;
 
-  return (
-    <Card
-      sx={{
-        backgroundImage: "none",
-        backgroundColor: theme.palette.background.alt,
-        borderRadius: "0.55rem",
-      }}
-    >
-      <CardContent>
-        <Typography
-          sx={{ fontSize: 14 }}
-          color={theme.palette.secondary[700]}
-          gutterBottom
-        >
-          {category}
-        </Typography>
-        <Typography variant="h5" component="div">
-          {name}
-        </Typography>
-        <Typography sx={{ mb: "1.5rem" }} color={theme.palette.secondary[400]}>
-          ${Number(price).toFixed(2)}
-        </Typography>
-        <Rating value={rating} readOnly />
-        <Typography variant="body2">{description}</Typography>
-      </CardContent>
-      <CardActions>
-        <Button
-          variant="primary"
-          size="small"
-          onClick={() => setIsExpanded(!isExpanded)}
-        >
-          See More
-        </Button>
-      </CardActions>
-      <Collapse
-        in={isExpanded}
-        timeout="auto"
-        unmountOnExit
-        sx={{
-          color: theme.palette.neutral[300],
-        }}
-      >
-        <CardContent>
-          <Typography>id: {_id}</Typography>
-          <Typography>Supply Left: {supply}</Typography>
-          <Typography>
-            Yearly Sales This Year: {stat.yearlySalesTotal}
-          </Typography>
-          <Typography>
-            Yearly Units Sold This Year: {stat.yearlyTotalSoldUnits}
-          </Typography>
-        </CardContent>
-      </Collapse>
-    </Card>
-  );
+const SORTS = {
+  name: { label: "Name", compare: (a, b) => a.name.localeCompare(b.name) },
+  sales: {
+    label: "Best selling",
+    compare: (a, b) => b.yearlySales - a.yearlySales,
+  },
+  rating: { label: "Highest rated", compare: (a, b) => b.rating - a.rating },
+  priceLow: { label: "Lowest price", compare: (a, b) => a.price - b.price },
+  priceHigh: { label: "Highest price", compare: (a, b) => b.price - a.price },
+  supply: { label: "Lowest supply", compare: (a, b) => a.supply - b.supply },
 };
 
-const Products = () => {
-  const { data, isLoading } = useGetProductsQuery();
-  const isNonMobile = useMediaQuery("(min-width: 1000px)");
+const Fact = ({ label, children }) => (
+  <Box display="flex" justifyContent="space-between" gap={2}>
+    <Typography component="dt" variant="body2" color="text.secondary">
+      {label}
+    </Typography>
+    <Typography component="dd" variant="body2" m={0} fontWeight={500}>
+      {children}
+    </Typography>
+  </Box>
+);
 
-  const renderProductSkeletons = () =>
-    Array.from({ length: 8 }, (_, index) => (
-      <Skeleton
-        key={index}
-        variant="rectangular"
-        width="auto"
-        height={233.59}
-        sx={{ borderRadius: "0.55rem" }}
+const Product = ({ product }) => (
+  <Panel
+    component="article"
+    sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1 }}
+  >
+    <Box display="flex" justifyContent="space-between" gap={2}>
+      <Typography variant="h2">{product.name}</Typography>
+      <Typography fontWeight={600}>{formatCents(product.price)}</Typography>
+    </Box>
+    <Box display="flex" alignItems="center" gap={1}>
+      <Rating
+        value={product.rating}
+        precision={0.1}
+        size="small"
+        readOnly
+        sx={{ color: "chart.mark" }}
       />
-    ));
+      <Typography variant="body2" color="text.secondary">
+        {product.rating.toFixed(1)}, {product.category}
+      </Typography>
+    </Box>
+    <Typography variant="body2" mb="auto">
+      {product.description}
+    </Typography>
+    <Box
+      component="dl"
+      display="grid"
+      gap={0.5}
+      m={0}
+      pt={1.5}
+      borderTop={1}
+      borderColor="divider"
+    >
+      <Fact label="In supply">
+        {formatNumber(product.supply)}
+        {product.supply < LOW_SUPPLY && " (low)"}
+      </Fact>
+      <Fact label="Yearly sales">{formatMoney(product.yearlySales)}</Fact>
+      <Fact label="Yearly units sold">{formatNumber(product.yearlyUnits)}</Fact>
+    </Box>
+  </Panel>
+);
+
+const Products = () => {
+  const query = useGetProductsQuery();
+  const { data } = query;
+  const [params, setParams] = useSearchParams();
+  const search = params.get("search") ?? "";
+  const [category, setCategory] = useState("all");
+  const [sort, setSort] = useState("name");
+
+  const categories = useMemo(
+    () => [...new Set(data?.map((product) => product.category))].sort(),
+    [data]
+  );
+  const products = useMemo(() => {
+    const text = search.trim().toLowerCase();
+    return (data ?? [])
+      .filter(
+        (product) =>
+          (category === "all" || product.category === category) &&
+          `${product.name} ${product.description}`.toLowerCase().includes(text)
+      )
+      .sort(SORTS[sort].compare);
+  }, [data, search, category, sort]);
 
   return (
-    <Box m="1.5rem">
-      <Header
-        title="PRODUCTS"
-        subtitle="Discover Your Treasure Trove of Offerings."
-      />
-      <Box
-        mt="20px"
-        pb="20px"
-        display="grid"
-        gridTemplateColumns={`repeat(${isNonMobile ? 4 : 1}, minmax(0, 1fr))`}
-        justifyContent="space-between"
-        rowGap="20px"
-        columnGap={isNonMobile ? "1.33%" : "0"}
-      >
-        {isLoading
-          ? renderProductSkeletons()
-          : data.map(
-              ({
-                _id,
-                name,
-                description,
-                price,
-                rating,
-                category,
-                supply,
-                stat,
-              }) => (
-                <Product
-                  key={_id}
-                  _id={_id}
-                  name={name}
-                  description={description}
-                  price={price}
-                  rating={rating}
-                  category={category}
-                  supply={supply}
-                  stat={stat}
-                />
-              )
-            )}
-      </Box>
-    </Box>
+    <Page title="Products" subtitle="Prices, supply and sales of every product">
+      {data ? (
+        <>
+          <Box display="flex" flexWrap="wrap" gap={1.5} mb={2}>
+            <TextField
+              type="search"
+              size="small"
+              label="Find a product"
+              value={search}
+              onChange={({ target }) =>
+                setParams(target.value ? { search: target.value } : {}, {
+                  replace: true,
+                })
+              }
+            />
+            <TextField
+              select
+              size="small"
+              label="Category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              sx={{ minWidth: 140 }}
+            >
+              <MenuItem value="all">All</MenuItem>
+              {categories.map((name) => (
+                <MenuItem key={name} value={name}>
+                  {name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              label="Sort by"
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+              sx={{ minWidth: 150 }}
+            >
+              {Object.entries(SORTS).map(([key, { label }]) => (
+                <MenuItem key={key} value={key}>
+                  {label}
+                </MenuItem>
+              ))}
+            </TextField>
+          </Box>
+          {products.length ? (
+            <Box
+              display="grid"
+              gridTemplateColumns="repeat(auto-fill, minmax(min(280px, 100%), 1fr))"
+              gap={2}
+            >
+              {products.map((product) => (
+                <Product key={product._id} product={product} />
+              ))}
+            </Box>
+          ) : (
+            <Typography py={6} textAlign="center">
+              No products match. Try another name or category.
+            </Typography>
+          )}
+        </>
+      ) : (
+        <QueryStatus query={query} />
+      )}
+    </Page>
   );
 };
 

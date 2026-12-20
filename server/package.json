@@ -1,23 +1,27 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "",
+  "description": "REST API for the sales dashboard",
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "nodemon index.js"
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "seed": "node data/seed.js"
   },
-  "author": "Mukesh Sharma",
+  "author": "Mukesh Sharma (https://mukesh-sharma.vercel.app/)",
   "license": "ISC",
   "dependencies": {
-    "body-parser": "^1.20.2",
     "cors": "^2.8.5",
     "country-iso-2-to-3": "^1.1.0",
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "helmet": "^7.0.0",
-    "mongoose": "^7.4.0",
-    "morgan": "^1.10.0",
-    "nodemon": "^3.0.1"
+    "mongoose": "^9.13.6",
+    "morgan": "^1.10.0"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
   }
 }

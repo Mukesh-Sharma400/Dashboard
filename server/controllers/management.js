@@ -1,46 +1,36 @@
-import mongoose from "mongoose";
-import User from "../models/User.js";
+import AffiliateStat from "../models/AffiliateStat.js";
 import Transaction from "../models/Transaction.js";
+import User from "../models/User.js";
+import { handler } from "../middleware/handler.js";
+import { rowStages } from "../services/transactions.js";
 
-export const getAdmins = async (req, res) => {
-  try {
-    const admins = await User.find({ role: "admin" }).select("-password");
-    res.status(200).json(admins);
-  } catch (error) {
-    res.status(404).json({ message: error.message });
+export const getAdmins = handler(async (req, res) => {
+  const admins = await User.find({ role: { $in: ["admin", "superadmin"] } })
+    .select("name email phoneNumber country occupation role")
+    .lean();
+  res.json(admins);
+});
+
+/* Everyone who sells as an affiliate, by name */
+export const getAffiliates = handler(async (req, res) => {
+  const ids = await AffiliateStat.distinct("userId");
+  const affiliates = await User.find({ _id: { $in: ids } })
+    .select("name occupation")
+    .sort("name")
+    .lean();
+  res.json(affiliates);
+});
+
+export const getPerformance = handler(async (req, res) => {
+  // Some people have more than one record.
+  const stats = await AffiliateStat.find({ userId: req.params.id }).lean();
+  if (!stats.length) {
+    return res.status(404).json({ message: "This person isn't an affiliate." });
   }
-};
-
-export const getUserPerformance = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const userWithStats = await User.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(id) } },
-      {
-        $lookup: {
-          from: "affiliatestats",
-          localField: "_id",
-          foreignField: "userId",
-          as: "affiliateStats",
-        },
-      },
-      { $unwind: "$affiliateStats" },
-    ]);
-
-    const saleTransactions = await Promise.all(
-      userWithStats[0].affiliateStats.affiliateSales.map((id) => {
-        return Transaction.findById(id);
-      })
-    );
-    const filteredSaleTransactions = saleTransactions.filter(
-      (transaction) => transaction !== null
-    );
-
-    res
-      .status(200)
-      .json({ user: userWithStats[0], sales: filteredSaleTransactions });
-  } catch (error) {
-    res.status(404).json({ message: error.message });
-  }
-};
+  const sales = await Transaction.aggregate([
+    { $match: { _id: { $in: stats.flatMap((stat) => stat.affiliateSales) } } },
+    { $sort: { createdAt: -1, _id: -1 } },
+    ...rowStages,
+  ]);
+  res.json(sales);
+});

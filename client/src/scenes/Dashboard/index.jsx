@@ -1,207 +1,145 @@
-import React from "react";
-import FlexBetween from "components/FlexBetween";
-import Header from "components/Header";
+import { Box, Button, Link, Typography } from "@mui/material";
+import { DownloadOutlined } from "@mui/icons-material";
+import { Link as RouterLink } from "react-router-dom";
+import CategoryPanel from "components/CategoryPanel";
+import ChartPanel from "components/ChartPanel";
+import MonthChart from "components/MonthChart";
+import Page from "components/Page";
+import Panel from "components/Panel";
+import QueryStatus from "components/QueryStatus";
+import SimpleTable from "components/SimpleTable";
+import StatTile, { StatRow } from "components/StatTile";
+import { downloadCsv } from "csv";
 import {
-  DownloadOutlined,
-  Email,
-  PointOfSale,
-  PersonAdd,
-  Traffic,
-} from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Typography,
-  useTheme,
-  useMediaQuery,
-} from "@mui/material";
-import { DataGrid } from "@mui/x-data-grid";
-import BreakdownChart from "components/BreakdownChart";
-import OverviewChart from "components/OverviewChart";
+  formatCents,
+  formatDateTime,
+  formatDay,
+  formatMoney,
+  formatMonth,
+  formatNumber,
+} from "format";
+import { monthColumns } from "salesColumns";
 import { useGetDashboardQuery } from "state/api";
-import StatBox from "components/StatBox";
+
+const TRANSACTION_COLUMNS = [
+  { label: "Customer", value: ({ customer }) => customer },
+  {
+    label: "Date",
+    value: ({ createdAt }) => createdAt,
+    format: formatDateTime,
+  },
+  {
+    label: "Products",
+    value: ({ productCount }) => productCount,
+    isNumber: true,
+  },
+  {
+    label: "Total",
+    value: ({ cost }) => cost,
+    format: formatCents,
+    isNumber: true,
+  },
+];
 
 const Dashboard = () => {
-  const theme = useTheme();
-  const isNonMediumScreens = useMediaQuery("(min-width: 1200px)");
-  const { data, isLoading } = useGetDashboardQuery();
+  const query = useGetDashboardQuery();
+  const { data } = query;
+  const subtitle = "How the store is doing";
 
-  const columns = [
-    {
-      field: "_id",
-      headerName: "ID",
-      flex: 1,
-    },
-    {
-      field: "userId",
-      headerName: "User ID",
-      flex: 1,
-    },
-    {
-      field: "createdAt",
-      headerName: "CreatedAt",
-      flex: 1,
-    },
-    {
-      field: "products",
-      headerName: "# of Products",
-      flex: 0.5,
-      sortable: false,
-      renderCell: (params) => params.value.length,
-    },
-    {
-      field: "cost",
-      headerName: "Cost",
-      flex: 1,
-      renderCell: (params) => `$${Number(params.value).toFixed(2)}`,
-    },
-  ];
+  if (!data) {
+    return (
+      <Page title="Dashboard" subtitle={subtitle}>
+        <QueryStatus query={query} />
+      </Page>
+    );
+  }
+
+  const { year, totals, customerCount, days, months, monthly } = data;
+  const day = days.at(-1);
+  const month = months.at(-1);
+  const earlierDay = days.at(-2);
+  const earlierMonth = months.at(-2);
 
   return (
-    <Box m="1.5rem" pb="20px">
-      <FlexBetween>
-        <Header title="DASHBOARD" subtitle="Welcome to your dashboard" />
-
-        <Box>
-          <Button
-            sx={{
-              backgroundColor: theme.palette.secondary.light,
-              color: theme.palette.background.alt,
-              fontSize: "14px",
-              fontWeight: "bold",
-              padding: "10px 20px",
-            }}
-          >
-            <DownloadOutlined sx={{ mr: "10px" }} />
-            Download Reports
-          </Button>
-        </Box>
-      </FlexBetween>
+    <Page
+      title="Dashboard"
+      subtitle={subtitle}
+      actions={
+        <Button
+          variant="contained"
+          startIcon={<DownloadOutlined />}
+          onClick={() =>
+            downloadCsv(`sales-report-${year}`, monthColumns, monthly)
+          }
+        >
+          Download report
+        </Button>
+      }
+    >
+      <StatRow>
+        <StatTile
+          label={`Sales on ${formatDay(day.date)}`}
+          value={formatMoney(day.totalSales)}
+          current={day.totalSales}
+          previous={earlierDay?.totalSales}
+          versus={earlierDay && formatDay(earlierDay.date)}
+        />
+        <StatTile
+          label={`Sales in ${formatMonth(month.month)}`}
+          value={formatMoney(month.totalSales)}
+          current={month.totalSales}
+          previous={earlierMonth?.totalSales}
+          versus={earlierMonth && formatMonth(earlierMonth.month)}
+        />
+        <StatTile
+          label={`Sales in ${year}`}
+          value={formatMoney(totals.totalSales)}
+          note={`${formatNumber(totals.totalUnits)} units sold`}
+        />
+        <StatTile
+          label="Customers"
+          value={formatNumber(customerCount)}
+          note="With an account"
+        />
+      </StatRow>
 
       <Box
-        mt="20px"
         display="grid"
-        gridTemplateColumns="repeat(12, 1fr)"
-        gridAutoRows="160px"
-        gap="20px"
-        sx={{
-          "& > div": { gridColumn: isNonMediumScreens ? undefined : "span 12" },
+        gap={2}
+        gridTemplateColumns={{
+          xs: "minmax(0, 1fr)",
+          lg: "minmax(0, 2fr) minmax(0, 1fr)",
         }}
+        mb={2}
       >
-        {/* ROW 1 */}
-        <StatBox
-          title="Total Customers"
-          value={data && data.totalCustomers}
-          increase="+14%"
-          description="Since last month"
-          icon={
-            <Email
-              sx={{ color: theme.palette.secondary[300], fontSize: "26px" }}
-            />
-          }
-        />
-        <StatBox
-          title="Sales Today"
-          value={data && data.todayStats.totalSales}
-          increase="+21%"
-          description="Since last month"
-          icon={
-            <PointOfSale
-              sx={{ color: theme.palette.secondary[300], fontSize: "26px" }}
-            />
-          }
-        />
-        <Box
-          gridColumn="span 8"
-          gridRow="span 2"
-          backgroundColor={theme.palette.background.alt}
-          p="1rem"
-          borderRadius="0.55rem"
+        <ChartPanel
+          title="Sales per month"
+          subtitle={`US dollars, ${year}`}
+          fileName={`monthly-sales-${year}`}
+          columns={monthColumns}
+          rows={monthly}
+          rowKey="month"
+          height={280}
         >
-          <OverviewChart view="sales" isDashboard={true} />
-        </Box>
-        <StatBox
-          title="Monthly Sales"
-          value={data && data.thisMonthStats.totalSales}
-          increase="+5%"
-          description="Since last month"
-          icon={
-            <PersonAdd
-              sx={{ color: theme.palette.secondary[300], fontSize: "26px" }}
-            />
-          }
-        />
-        <StatBox
-          title="Yearly Sales"
-          value={data && data.yearlySalesTotal}
-          increase="+43%"
-          description="Since last month"
-          icon={
-            <Traffic
-              sx={{ color: theme.palette.secondary[300], fontSize: "26px" }}
-            />
-          }
-        />
-
-        {/* ROW 2 */}
-        <Box
-          gridColumn="span 8"
-          gridRow="span 3"
-          sx={{
-            "& .MuiDataGrid-root": {
-              border: "none",
-              borderRadius: "5rem",
-            },
-            "& .MuiDataGrid-cell": {
-              borderBottom: "none",
-            },
-            "& .MuiDataGrid-columnHeaders": {
-              backgroundColor: theme.palette.background.alt,
-              color: theme.palette.secondary[100],
-              borderBottom: "none",
-            },
-            "& .MuiDataGrid-virtualScroller": {
-              backgroundColor: theme.palette.background.alt,
-            },
-            "& .MuiDataGrid-footerContainer": {
-              backgroundColor: theme.palette.background.alt,
-              color: theme.palette.secondary[100],
-              borderTop: "none",
-            },
-            "& .MuiDataGrid-toolbarContainer .MuiButton-text": {
-              color: `${theme.palette.secondary[200]} !important`,
-            },
-          }}
-        >
-          <DataGrid
-            loading={isLoading || !data}
-            getRowId={(row) => row._id}
-            rows={(data && data.transactions) || []}
-            columns={columns}
-          />
-        </Box>
-        <Box
-          gridColumn="span 4"
-          gridRow="span 3"
-          backgroundColor={theme.palette.background.alt}
-          p="1.5rem"
-          borderRadius="0.55rem"
-        >
-          <Typography variant="h6" sx={{ color: theme.palette.secondary[100] }}>
-            Sales By Category
-          </Typography>
-          <BreakdownChart isDashboard={true} />
-          <Typography
-            p="0 0.6rem"
-            fontSize="0.8rem"
-            sx={{ color: theme.palette.secondary[200] }}
-          >
-            Breakdown of real states and information via category for revenue
-            made for this year and total sales.
-          </Typography>
-        </Box>
+          <MonthChart rows={monthly} metric="totalSales" />
+        </ChartPanel>
+        <CategoryPanel categories={data.categories} year={year} height={280} />
       </Box>
-    </Box>
+
+      <Panel sx={{ p: 2 }}>
+        <Box display="flex" justifyContent="space-between" mb={1}>
+          <Typography variant="h2">Latest transactions</Typography>
+          <Link component={RouterLink} to="/transactions">
+            See all
+          </Link>
+        </Box>
+        <SimpleTable
+          columns={TRANSACTION_COLUMNS}
+          rows={data.transactions}
+          rowKey="_id"
+        />
+      </Panel>
+    </Page>
   );
 };
 

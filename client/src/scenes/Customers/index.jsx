@@ -1,97 +1,24 @@
-import React from "react";
-import Header from "components/Header";
-import { DataGrid } from "@mui/x-data-grid";
-import { Box, useTheme } from "@mui/material";
+import { useSearchParams } from "react-router-dom";
+import { orderColumns, personColumns } from "columns";
+import DataTable from "components/DataTable";
+import Page from "components/Page";
 import { useGetCustomersQuery } from "state/api";
 
-const Customers = () => {
-  const theme = useTheme();
-  const { data, isLoading } = useGetCustomersQuery();
+const COLUMNS = [...personColumns, ...orderColumns];
 
-  const columns = [
-    {
-      field: "_id",
-      headerName: "ID",
-      flex: 1,
-    },
-    {
-      field: "name",
-      headerName: "Name",
-      flex: 0.5,
-    },
-    {
-      field: "email",
-      headerName: "Email",
-      flex: 1,
-    },
-    {
-      field: "phoneNumber",
-      headerName: "Phone Number",
-      flex: 0.5,
-      renderCell: (params) => {
-        return params.value.replace(/^(\d{3})(\d{3})(\d{4})/, "($1)$2-$3");
-      },
-    },
-    {
-      field: "country",
-      headerName: "Country",
-      flex: 0.4,
-    },
-    {
-      field: "occupation",
-      headerName: "Occupation",
-      flex: 1,
-    },
-    {
-      field: "role",
-      headerName: "Role",
-      flex: 0.5,
-    },
-  ];
+const Customers = () => {
+  const query = useGetCustomersQuery();
+  const [params] = useSearchParams();
+  const search = params.get("search") ?? "";
 
   return (
-    <Box m="1.5rem">
-      <Header
-        title="CUSTOMERS"
-        subtitle="Unveil the Faces Behind Your Success."
-      />
-      <Box
-        mt="20px"
-        pb="20px"
-        height="80vh"
-        sx={{
-          "& .MuiDataGrid-root": {
-            border: "none",
-          },
-          "& .MuiDataGrid-cell": {
-            borderBottom: "none",
-          },
-          "& .MuiDataGrid-columnHeaders": {
-            backgroundColor: theme.palette.background.alt,
-            color: theme.palette.secondary[100],
-            borderBottom: "none",
-          },
-          "& .MuiDataGrid-virtualScroller": {
-            backgroundColor: theme.palette.primary.light,
-          },
-          "& .MuiDataGrid-footerContainer": {
-            backgroundColor: theme.palette.background.alt,
-            color: theme.palette.secondary[100],
-            borderTop: "none",
-          },
-          "& .MuiDataGrid-toolbarContainer .MuiButton-text": {
-            color: `${theme.palette.secondary[200]} !important`,
-          },
-        }}
-      >
-        <DataGrid
-          loading={isLoading || !data}
-          getRowId={(row) => row._id}
-          rows={data || []}
-          columns={columns}
-        />
-      </Box>
-    </Box>
+    <Page
+      title="Customers"
+      subtitle="Everyone with an account, and their orders"
+    >
+      {/* The key starts the table over when the search box opens a customer. */}
+      <DataTable key={search} query={query} columns={COLUMNS} search={search} />
+    </Page>
   );
 };
 
