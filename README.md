@@ -5,6 +5,8 @@ with demo data.
 
 ![The dashboard with sales figures and charts](./thumbnail.webp)
 
+**Live site:** https://dashboard-smoky-three.vercel.app
+
 ## Features
 
 - Sales by day, month and category, with totals and changes over time
@@ -23,7 +25,8 @@ with demo data.
 
 ## Run it locally
 
-You need Node.js 20.19 or newer and a MongoDB database.
+You need Node.js 26 and a MongoDB database. The server also runs on Node.js 20.19
+or newer.
 
 Start the server:
 
